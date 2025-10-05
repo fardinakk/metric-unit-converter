@@ -1,0 +1,243 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Metric Unit Converter</title>
+    <!-- Load Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Configure Tailwind to use Inter font -->
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@100..900&display=swap');
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: #f0f4f8; /* Light blue-gray background */
+        }
+        .unit-select {
+            appearance: none;
+            background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20' fill='%236B7280'%3E%3Cpath fill-rule='evenodd' d='M5.293 7.293a1 1 0 011.414 0L10 10.586l3.293-3.293a1 1 0 111.414 1.414l-4 4a1 1 0 01-1.414 0l-4-4a1 1 0 010-1.414z' clip-rule='evenodd' /%3E%3C/svg%3E");
+            background-repeat: no-repeat;
+            background-position: right 0.75rem center;
+            background-size: 1.5em 1.5em;
+        }
+    </style>
+</head>
+<body class="p-4 md:p-8 min-h-screen flex items-center justify-center">
+
+    <div id="app" class="w-full max-w-lg bg-white shadow-2xl rounded-xl p-6 md:p-10 border border-gray-100">
+        <!-- Header -->
+        <header class="mb-8 text-center">
+            <h1 class="text-3xl font-extrabold text-gray-800">Unit Converter</h1>
+            <p class="text-sm text-gray-500 mt-1">Convert between Length, Mass, and Temperature units.</p>
+        </header>
+
+        <!-- Unit Category Selector -->
+        <div class="mb-6">
+            <label for="category" class="block text-sm font-medium text-gray-700 mb-2">Select Unit Category</label>
+            <select id="category" onchange="updateUnits()" class="w-full p-3 border border-gray-300 rounded-lg bg-gray-50 text-gray-800 focus:ring-blue-500 focus:border-blue-500 unit-select transition duration-150 ease-in-out">
+                <option value="Length">Length</option>
+                <option value="Mass">Mass</option>
+                <option value="Temperature">Temperature</option>
+            </select>
+        </div>
+
+        <!-- Input and Conversion Fields -->
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+            
+            <!-- From Input -->
+            <div class="flex flex-col space-y-2">
+                <label for="inputValue" class="text-sm font-medium text-gray-700">Value to Convert</label>
+                <input type="number" id="inputValue" step="any" value="1" oninput="convert()" class="w-full p-3 border border-gray-300 rounded-lg bg-white text-gray-800 focus:ring-green-500 focus:border-green-500 shadow-sm transition duration-150 ease-in-out" placeholder="Enter value">
+                <select id="fromUnit" onchange="convert()" class="w-full p-3 border border-gray-300 rounded-lg bg-white text-gray-800 focus:ring-green-500 focus:border-green-500 unit-select transition duration-150 ease-in-out">
+                    <!-- Units will be populated by JavaScript -->
+                </select>
+            </div>
+
+            <!-- To Result -->
+            <div class="flex flex-col space-y-2">
+                <label for="resultValue" class="text-sm font-medium text-gray-700">Result</label>
+                <input type="text" id="resultValue" class="w-full p-3 border border-gray-300 rounded-lg bg-gray-100 text-gray-700 font-bold focus:ring-indigo-500 focus:border-indigo-500 cursor-not-allowed shadow-inner transition duration-150 ease-in-out" readonly placeholder="Result will appear here">
+                <select id="toUnit" onchange="convert()" class="w-full p-3 border border-gray-300 rounded-lg bg-white text-gray-800 focus:ring-indigo-500 focus:border-indigo-500 unit-select transition duration-150 ease-in-out">
+                    <!-- Units will be populated by JavaScript -->
+                </select>
+            </div>
+        </div>
+        
+        <!-- Status Message Box -->
+        <div id="statusMessage" class="mt-6 p-3 bg-blue-100 text-blue-800 rounded-lg text-sm text-center font-medium hidden">
+            Conversion details.
+        </div>
+
+    </div>
+
+    <script>
+        // Define the conversion factors and units for each category
+        const units = {
+            'Length': {
+                base: 'm', // Base unit for length is meter
+                'mm': 0.001, // 1 mm = 0.001 m
+                'cm': 0.01,  // 1 cm = 0.01 m
+                'm': 1,      // 1 m = 1 m
+                'km': 1000,  // 1 km = 1000 m
+            },
+            'Mass': {
+                base: 'g', // Base unit for mass is gram
+                'mg': 0.001, // 1 mg = 0.001 g
+                'g': 1,      // 1 g = 1 g
+                'kg': 1000,  // 1 kg = 1000 g
+                't': 1000000, // 1 metric tonne (t) = 1,000,000 g
+            },
+            'Temperature': {
+                base: 'C', // Base unit for temperature is Celsius
+                // Conversion factors are handled by special functions below
+                'C': 'Celsius',
+                'F': 'Fahrenheit',
+                'K': 'Kelvin',
+            }
+        };
+
+        // --- Core Conversion Logic ---
+
+        // Temperature conversion helper functions (to and from Celsius, the base unit)
+        function toCelsius(unit, value) {
+            if (unit === 'C') return value;
+            if (unit === 'F') return (value - 32) * (5/9);
+            if (unit === 'K') return value - 273.15;
+            return NaN;
+        }
+
+        function fromCelsius(unit, cValue) {
+            if (unit === 'C') return cValue;
+            if (unit === 'F') return (cValue * (9/5)) + 32;
+            if (unit === 'K') return cValue + 273.15;
+            return NaN;
+        }
+
+        function convert() {
+            const category = document.getElementById('category').value;
+            const fromUnit = document.getElementById('fromUnit').value;
+            const toUnit = document.getElementById('toUnit').value;
+            const inputValue = parseFloat(document.getElementById('inputValue').value);
+            const resultElement = document.getElementById('resultValue');
+            const statusElement = document.getElementById('statusMessage');
+
+            // Reset status message
+            statusElement.classList.add('hidden');
+            statusElement.classList.remove('bg-red-100', 'text-red-800', 'bg-blue-100', 'text-blue-800');
+
+            if (isNaN(inputValue)) {
+                resultElement.value = "Invalid Input";
+                statusElement.textContent = "Please enter a valid number.";
+                statusElement.classList.add('bg-red-100', 'text-red-800');
+                statusElement.classList.remove('hidden');
+                return;
+            }
+
+            let result;
+
+            if (category === 'Temperature') {
+                // Step 1: Convert the input value to the base unit (Celsius)
+                const cValue = toCelsius(fromUnit, inputValue);
+                
+                if (isNaN(cValue)) {
+                    resultElement.value = "Error";
+                    return;
+                }
+
+                // Step 2: Convert the base unit (Celsius) value to the target unit
+                result = fromCelsius(toUnit, cValue);
+
+                statusElement.textContent = `Conversion Path: ${inputValue}${fromUnit} → ${cValue.toFixed(2)}°C → ${result.toFixed(2)}${toUnit}`;
+
+            } else {
+                // Standard linear conversion (Length, Mass, etc.)
+
+                const unitData = units[category];
+                const fromFactor = unitData[fromUnit];
+                const toFactor = unitData[toUnit];
+
+                if (fromFactor === undefined || toFactor === undefined) {
+                    resultElement.value = "Error: Unit not found";
+                    return;
+                }
+
+                // Step 1: Convert the input value to the base unit (e.g., meters)
+                const baseValue = inputValue * fromFactor;
+
+                // Step 2: Convert the base value to the target unit
+                // To convert FROM base unit TO target unit, we divide by the target factor
+                result = baseValue / toFactor;
+
+                statusElement.textContent = `Conversion Path: ${inputValue}${fromUnit} → ${baseValue.toFixed(4)}${unitData.base} → ${result.toFixed(4)}${toUnit}`;
+            }
+
+            if (isNaN(result)) {
+                resultElement.value = "Conversion Error";
+                return;
+            }
+
+            // Display the result, rounded to 4 decimal places for precision (or more if needed)
+            // Use toLocaleString for better number formatting (e.g., thousands separator)
+            resultElement.value = result.toLocaleString('en-US', { maximumFractionDigits: 10 });
+
+            // Show status message with conversion details
+            statusElement.classList.add('bg-blue-100', 'text-blue-800');
+            statusElement.classList.remove('hidden');
+        }
+
+        function updateUnits() {
+            const category = document.getElementById('category').value;
+            const fromSelect = document.getElementById('fromUnit');
+            const toSelect = document.getElementById('toUnit');
+            const unitData = units[category];
+
+            // Clear existing options
+            fromSelect.innerHTML = '';
+            toSelect.innerHTML = '';
+
+            // Populate new options
+            for (const unitKey in unitData) {
+                if (unitKey !== 'base') {
+                    // Create option element
+                    const optionFrom = document.createElement('option');
+                    optionFrom.value = unitKey;
+                    optionFrom.textContent = unitKey;
+                    
+                    const optionTo = document.createElement('option');
+                    optionTo.value = unitKey;
+                    optionTo.textContent = unitKey;
+
+                    // Add a label for temperature units
+                    if (category === 'Temperature') {
+                         optionFrom.textContent = `${unitKey}° (${unitData[unitKey]})`;
+                         optionTo.textContent = `${unitKey}° (${unitData[unitKey]})`;
+                    }
+
+                    fromSelect.appendChild(optionFrom);
+                    toSelect.appendChild(optionTo);
+                }
+            }
+            
+            // Set default selections
+            if (category === 'Length') {
+                fromSelect.value = 'm'; // meters
+                toSelect.value = 'km'; // kilometers
+            } else if (category === 'Mass') {
+                fromSelect.value = 'kg'; // kilograms
+                toSelect.value = 'g'; // grams
+            } else if (category === 'Temperature') {
+                fromSelect.value = 'C'; // Celsius
+                toSelect.value = 'F'; // Fahrenheit
+            }
+
+            // Run the conversion with the new units
+            convert();
+        }
+
+        // Initialize the app on page load
+        document.addEventListener('DOMContentLoaded', () => {
+            updateUnits(); // This also triggers the first conversion
+        });
+    </script>
+</body>
+</html>
